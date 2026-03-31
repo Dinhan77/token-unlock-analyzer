@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🔓 Token Unlock Analyzer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #080b14;
+      color: #fff;
+      min-height: 100vh;
+      padding: 30px 20px;
+    }
+    .container { max-width: 700px; margin: 0 auto; }
+    h1 {
+      text-align: center;
+      font-size: 30px;
+      margin-bottom: 8px;
+      background: linear-gradient(90deg, #00c6ff, #0072ff, #7b2fff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .subtitle { text-align: center; color: #555; font-size: 13px; margin-bottom: 30px; }
+
+    .card {
+      background: #0f1420;
+      border: 1px solid #1a2035;
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 16px;
+    }
+    .card h2 { font-size: 15px; color: #00c6ff; margin-bottom: 18px; }
+
+    .search-box {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    input[type=text], input[type=number] {
+      flex: 1;
+      padding: 12px 16px;
+      background: #080b14;
+      border: 1px solid #1a2035;
+      border-radius: 10px;
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+      transition: border 0.2s;
+    }
+    input:focus { border-color: #00c6ff; }
+    .btn-search {
+      padding: 12px 20px;
+      background: linear-gradient(90deg, #00c6ff, #0072ff);
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .btn-search:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .hint { font-size: 11px; color: #333; margin-bottom: 16px; }
+    .hint span { color: #00c6ff; cursor: pointer; }
+    .hint span:hover { text-decoration: underline; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-size: 12px; color: #555; margin-bottom: 5px; }
+
+    .toggle-group { display: flex; gap: 8px; }
+    .toggle-btn {
+      flex: 1; padding: 9px;
+      border: 1px solid #1a2035;
+      border-radius: 8px;
+      background: #080b14;
+      color: #555;
+      cursor: pointer;
+      text-align: center;
+      font-size: 12px;
+      transition: all 0.2s;
+    }
+    .toggle-btn.active { border-color: #00c6ff; color: #00c6ff; background: rgba(0,198,255,0.08); }
+
+    .btn-analyze {
+      width: 100%;
+      padding: 15px;
+      background: linear-gradient(90deg, #0072ff, #7b2fff);
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 20px;
+      transition: opacity 0.2s;
+    }
+    .btn-analyze:hover { opacity: 0.88; }
+    .btn-analyze:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .loading { display: none; text-align: center; padding: 24px; color: #555; }
+    .spinner {
+      width: 44px; height: 44px;
+      border: 3px solid #1a2035;
+      border-top-color: #00c6ff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 14px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-msg {
+      display: none;
+      background: rgba(255,60,60,0.08);
+      border: 1px solid #ff3c3c;
+      border-radius: 10px;
+      padding: 14px;
+      color: #ff6b6b;
+      font-size: 13px;
+      margin-bottom: 16px;
+    }
+
+    /* Token Info Card */
+    .token-info { display: none; }
+    .token-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .token-logo {
+      width: 52px; height: 52px;
+      border-radius: 50%;
+      background: #1a2035;
+    }
+    .token-name { font-size: 22px; font-weight: bold; }
+    .token-symbol { font-size: 13px; color: #555; }
+    .token-price { font-size: 28px; font-weight: bold; color: #00c6ff; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .stat-box {
+      background: #080b14;
+      border: 1px solid #1a2035;
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat-label { font-size: 11px; color: #555; margin-bottom: 4px; }
+    .stat-value { font-size: 15px; font-weight: bold; }
+    .green { color: #00cc66; }
+    .red { color: #ff4444; }
+    .yellow { color: #f7b731; }
+    .blue { color: #00c6ff; }
+
+    /* Unlock Timeline */
+    .unlock-section { margin-bottom: 20px; }
+    .unlock-title { font-size: 13px; color: #555; margin-bottom: 12px; }
+    .unlock-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 14px;
+      background: #080b14;
+      border: 1px solid #1a2035;
+      border-radius: 10px;
+      margin-bottom: 8px;
+    }
+    .unlock-date { font-size: 13px; color: #aaa; }
+    .unlock-amount { font-size: 13px; font-weight: bold; }
+    .unlock-value { font-size: 12px; color: #555; }
+    .unlock-badge {
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: bold;
+    }
+    .badge-danger { background: rgba(255,68,68,0.15); color: #ff4444; border: 1px solid #ff4444; }
+    .badge-warning { background: rgba(247,183,49,0.15); color: #f7b731; border: 1px solid #f7b731; }
+    .badge-safe { background: rgba(0,204,102,0.15); color: #00cc66; border: 1px solid #00cc66; }
+
+    /* Result Card */
+    .result-section { display: none; }
+    .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+    .result-box {
+      background: #080b14;
+      border: 2px solid #1a2035;
+      border-radius: 14px;
+      padding: 20px;
+      text-align: center;
+    }
+    .result-emoji { font-size: 48px; margin-bottom: 8px; }
+    .result-label { font-size: 22px; font-weight: bold; margin-bottom: 4px; }
+    .result-sub { font-size: 12px; color: #555; }
+
+    /* Supply Bar */
+    .supply-bar-wrap { margin-bottom: 20px; }
+    .supply-bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #555;
+      margin-bottom: 6px;
+    }
+    .supply-bar {
+      height: 10px;
+      background: #1a2035;
+      border-radius: 5px;
+      overflow: hidden;
+      margin-bottom: 4px;
+    }
+    .supply-fill {
+      height: 100%;
+      border-radius: 5px;
+      background: linear-gradient(90deg, #00c6ff, #0072ff);
+      transition: width 1s ease;
+    }
+    .supply-locked-fill {
+      height: 100%;
+      border-radius: 5px;
+      background: linear-gradient(90deg, #ff4444, #ff8800);
+      transition: width 1s ease;
+    }
+
+    /* Warning Alert */
+    .alert {
+      display: none;
+      padding: 14px 16px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+    .alert-danger { background: rgba(255,68,68,0.1); border: 1px solid #ff4444; color: #ff6b6b; }
+    .alert-warning { background: rgba(247,183,49,0.1); border: 1px solid #f7b731; color: #f7b731; }
+
+    /* Links */
+    .external-links {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+    .ext-btn {
+      padding: 8px 16px;
+      border-radius: 20px;
+      border: 1px solid #1a2035;
+      color: #555;
+      font-size: 12px;
+      text-decoration: none;
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    .ext-btn:hover { border-color: #00c6ff; color: #00c6ff; }
+
+    .disclaimer { text-align: center; color: #222; font-size: 11px; margin-top: 20px; padding-bottom: 30px; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <h1>🔓 Token Unlock Analyzer</h1>
+  <p class="subtitle">Phân tích lịch unlock token & dự báo giá · Powered by OpenGradient + CoinGecko</p>
+
+  <!-- Search -->
+  <div class="card">
+    <h2>🔍 Tìm kiếm Token</h2>
+    <div class="search-box">
+      <input type="text" id="token_id" placeholder="Nhập tên token (vd: bitcoin, ethereum, sui, aptos...)">
+      <button class="btn-search" onclick="fetchTokenData()">Tìm kiếm</button>
+    </div>
+    <p class="hint">
+      Ví dụ nhanh:
+      <span onclick="quickSearch('bitcoin')">Bitcoin</span> ·
+      <span onclick="quickSearch('ethereum')">Ethereum</span> ·
+      <span onclick="quickSearch('sui')">SUI</span> ·
+      <span onclick="quickSearch('aptos')">Aptos</span> ·
+      <span onclick="quickSearch('arbitrum')">ARB</span> ·
+      <span onclick="quickSearch('optimism')">OP</span>
+    </p>
+  </div>
+
+  <!-- Manual unlock input -->
+  <div class="card" id="manualCard" style="display:none">
+    <h2>📅 Thông tin Unlock (nhập thủ công)</h2>
+    <p style="font-size:12px;color:#555;margin-bottom:16px;">
+      CoinGecko không có dữ liệu unlock chi tiết. Bạn có thể nhập thủ công từ
+      <a href="https://tokenunlocks.app" target="_blank" style="color:#00c6ff">TokenUnlocks.app</a>
+    </p>
+    <div class="grid-2">
+      <div class="form-group">
+        <label>% Token unlock trong 7 ngày tới</label>
+        <input type="number" id="unlock_pct" placeholder="vd: 5.5" value="3">
+      </div>
+      <div class="form-group">
+        <label>🏦 Unlock dành cho Investor/Team?</label>
+        <div class="toggle-group">
+          <div class="toggle-btn" onclick="selectToggle(this,'investor',1)">✅ Có</div>
+          <div class="toggle-btn active" onclick="selectToggle(this,'investor',0)">❌ Không</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="error-msg" id="errorMsg"></div>
+
+  <button class="btn-analyze" id="btnAnalyze" style="display:none" onclick="runAnalysis()">
+    🔮 Phân tích & Dự báo
+  </button>
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p id="loadingText">Đang tải dữ liệu...</p>
+  </div>
+
+  <!-- Token Info -->
+  <div class="card token-info" id="tokenInfo">
+    <div class="token-header">
+      <img class="token-logo" id="tokenLogo" src="" alt="">
+      <div>
+        <div class="token-name" id="tokenName"></div>
+        <div class="token-symbol" id="tokenSymbol"></div>
+      </div>
+      <div style="margin-left:auto">
+        <div class="token-price" id="tokenPrice"></div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-label">Market Cap</div>
+        <div class="stat-value blue" id="statMcap">-</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Volume 24h</div>
+        <div class="stat-value" id="statVol">-</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Xếp hạng</div>
+        <div class="stat-value" id="statRank">-</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Thay đổi 24h</div>
+        <div class="stat-value" id="stat24h">-</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Thay đổi 7d</div>
+        <div class="stat-value" id="stat7d">-</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Thay đổi 30d</div>
+        <div class="stat-value" id="stat30d">-</div>
+      </div>
+    </div>
+
+    <!-- Supply Bar -->
+    <div class="supply-bar-wrap">
+      <div class="supply-bar-label">
+        <span>🟦 Đang lưu hành</span>
+        <span id="circulatingPct">-</span>
+      </div>
+      <div class="supply-bar">
+        <div class="supply-fill" id="supplyFill" style="width:0%"></div>
+      </div>
+      <div class="supply-bar-label" style="margin-top:6px">
+        <span>🟥 Chưa unlock</span>
+        <span id="lockedPct">-</span>
+      </div>
+      <div class="supply-bar">
+        <div class="supply-locked-fill" id="lockedFill" style="width:0%"></div>
+      </div>
+    </div>
+
+    <!-- Unlock Schedule (simulated) -->
+    <div class="unlock-section">
+      <div class="unlock-title">📅 Lịch Unlock Token (ước tính)</div>
+      <div id="unlockSchedule"></div>
+    </div>
+
+    <!-- External Links -->
+    <div class="external-links">
+      <a class="ext-btn" id="linkTokenUnlocks" href="#" target="_blank">🔓 TokenUnlocks.app</a>
+      <a class="ext-btn" id="linkCoingecko" href="#" target="_blank">🦎 CoinGecko</a>
+      <a class="ext-btn" id="linkCoinglass" href="#" target="_blank">📊 Coinglass</a>
+    </div>
+  </div>
+
+  <!-- Warning Alert -->
+  <div class="alert alert-danger" id="alertDanger"></div>
+  <div class="alert alert-warning" id="alertWarning"></div>
+
+  <!-- Analysis Result -->
+  <div class="card result-section" id="resultSection">
+    <h2>🤖 Kết quả phân tích AI</h2>
+    <div class="result-grid">
+      <div class="result-box" id="riskBox">
+        <div class="result-emoji" id="riskEmoji"></div>
+        <div class="result-label" id="riskLabel"></div>
+        <div class="result-sub">Rủi ro Unlock</div>
+      </div>
+      <div class="result-box" id="priceBox">
+        <div class="result-emoji" id="priceEmoji"></div>
+        <div class="result-label" id="priceLabel"></div>
+        <div class="result-sub">Dự báo giá 7 ngày</div>
+      </div>
+    </div>
+    <div id="analysisText" style="font-size:13px;color:#777;line-height:1.8;padding:14px;background:#080b14;border-radius:10px;border:1px solid #1a2035;"></div>
+  </div>
+
+  <p class="disclaimer">⚠️ Chỉ mang tính tham khảo. Không phải lời khuyên đầu tư tài chính. Luôn DYOR.</p>
+</div>
+
+<script>
+  const MODEL_CID = "6AETvQVZbfPl--NscE_V1dI7MSg2Pk4KevwcGQHohO0";
+  let tokenData = null;
+  let investorUnlock = 0;
+
+  function selectToggle(el, type, val) {
+    if (type === 'investor') investorUnlock = val;
+    const group = el.parentElement;
+    group.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+  }
+
+  function quickSearch(id) {
+    document.getElementById('token_id').value = id;
+    fetchTokenData();
+  }
+
+  function formatNumber(n) {
+    if (n >= 1e9) return '$' + (n/1e9).toFixed(2) + 'B';
+    if (n >= 1e6) return '$' + (n/1e6).toFixed(2) + 'M';
+    if (n >= 1e3) return '$' + (n/1e3).toFixed(2) + 'K';
+    return '$' + n.toFixed(2);
+  }
+
+  function formatPrice(p) {
+    if (p >= 1) return '$' + p.toLocaleString('en', {minimumFractionDigits:2, maximumFractionDigits:2});
+    if (p >= 0.01) return '$' + p.toFixed(4);
+    return '$' + p.toFixed(8);
+  }
+
+  async function fetchTokenData() {
+    const id = document.getElementById('token_id').value.trim().toLowerCase().replace(/\s+/g, '-');
+    if (!id) { showError('⚠️ Vui lòng nhập tên token!'); return; }
+
+    document.getElementById('errorMsg').style.display = 'none';
+    document.getElementById('tokenInfo').style.display = 'none';
+    document.getElementById('resultSection').style.display = 'none';
+    document.getElementById('btnAnalyze').style.display = 'none';
+    document.getElementById('manualCard').style.display = 'none';
+    document.getElementById('alertDanger').style.display = 'none';
+    document.getElementById('alertWarning').style.display = 'none';
+    document.getElementById('loading').style.display = 'block';
+    document.getElementById('loadingText').textContent = 'Đang tải dữ liệu từ CoinGecko...';
+
+    try {
+      const res = await fetch(
+        `https://api.coingecko.com/api/v3/coins/${id}?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false`
+      );
+      if (!res.ok) throw new Error('Token không tìm thấy');
+      const data = await res.json();
+      tokenData = data;
+      displayTokenInfo(data);
+    } catch(e) {
+      showError(`❌ Không tìm thấy token "${id}". Thử nhập tên khác (vd: bitcoin, ethereum, sui)`);
+    } finally {
+      document.getElementById('loading').style.display = 'none';
+    }
+  }
+
+  function displayTokenInfo(d) {
+    const md = d.market_data;
+    const price        = md.current_price.usd || 0;
+    const mcap         = md.market_cap.usd || 0;
+    const vol          = md.total_volume.usd || 0;
+    const rank         = d.market_cap_rank || 0;
+    const change24h    = md.price_change_percentage_24h || 0;
+    const change7d     = md.price_change_percentage_7d || 0;
+    const change30d    = md.price_change_percentage_30d || 0;
+    const circulating  = md.circulating_supply || 0;
+    const total        = md.total_supply || circulating;
+    const circulatingPct = total > 0 ? (circulating / total * 100) : 100;
+    const lockedPct    = 100 - circulatingPct;
+
+    document.getElementById('tokenLogo').src = d.image?.large || '';
+    document.getElementById('tokenName').textContent = d.name;
+    document.getElementById('tokenSymbol').textContent = d.symbol?.toUpperCase();
+    document.getElementById('tokenPrice').textContent = formatPrice(price);
+    document.getElementById('statMcap').textContent = formatNumber(mcap);
+    document.getElementById('statVol').textContent = formatNumber(vol);
+    document.getElementById('statRank').textContent = rank ? `#${rank}` : 'N/A';
+
+    const fmt = v => `${v > 0 ? '+' : ''}${v.toFixed(2)}%`;
+    const cls = v => v > 0 ? 'green' : v < 0 ? 'red' : '';
+    document.getElementById('stat24h').textContent = fmt(change24h);
+    document.getElementById('stat24h').className = `stat-value ${cls(change24h)}`;
+    document.getElementById('stat7d').textContent = fmt(change7d);
+    document.getElementById('stat7d').className = `stat-value ${cls(change7d)}`;
+    document.getElementById('stat30d').textContent = fmt(change30d);
+    document.getElementById('stat30d').className = `stat-value ${cls(change30d)}`;
+
+    document.getElementById('circulatingPct').textContent = `${circulatingPct.toFixed(1)}% (${formatNumber(circulating * price)})`;
+    document.getElementById('lockedPct').textContent = `${lockedPct.toFixed(1)}% (${formatNumber((total - circulating) * price)})`;
+    document.getElementById('supplyFill').style.width = circulatingPct + '%';
+    document.getElementById('lockedFill').style.width = lockedPct + '%';
+
+    // Simulate unlock schedule
+    const unlockSchedule = generateUnlockSchedule(circulating, total, price, lockedPct);
+    let scheduleHtml = '';
+    unlockSchedule.forEach(u => {
+      const pct = (u.amount / total * 100).toFixed(2);
+      const badgeClass = pct > 5 ? 'badge-danger' : pct > 2 ? 'badge-warning' : 'badge-safe';
+      const badgeText  = pct > 5 ? '⚠️ LỚN' : pct > 2 ? '⚡ VỪA' : '✅ NHỎ';
+      scheduleHtml += `
+        <div class="unlock-item">
+          <div>
+            <div class="unlock-date">${u.date}</div>
+            <div class="unlock-value">${formatNumber(u.amount * price)}</div>
+          </div>
+          <div style="text-align:right">
+            <div class="unlock-amount">${(u.amount/1e6).toFixed(2)}M ${d.symbol?.toUpperCase()}</div>
+            <div class="unlock-value">${pct}% supply</div>
+          </div>
+          <span class="unlock-badge ${badgeClass}">${badgeText}</span>
+        </div>`;
+    });
+    document.getElementById('unlockSchedule').innerHTML = scheduleHtml;
+
+    // External links
+    const symbol = d.symbol?.toLowerCase();
+    document.getElementById('linkTokenUnlocks').href = `https://tokenunlocks.app/token/${symbol}`;
+    document.getElementById('linkCoingecko').href = `https://www.coingecko.com/en/coins/${d.id}`;
+    document.getElementById('linkCoinglass').href = `https://www.coinglass.com/TokenUnlock`;
+
+    document.getElementById('tokenInfo').style.display = 'block';
+    document.getElementById('manualCard').style.display = 'block';
+    document.getElementById('btnAnalyze').style.display = 'block';
+
+    // Store for analysis
+    tokenData._computed = { price, mcap, vol, rank, change24h, change7d, change30d, circulatingPct, lockedPct, circulating, total };
+  }
+
+  function generateUnlockSchedule(circulating, total, price, lockedPct) {
+    const locked = total - circulating;
+    if (locked <= 0) return [];
+    const schedule = [];
+    const now = new Date();
+    const unlockRates = [0.02, 0.035, 0.05, 0.028, 0.042];
+    for (let i = 0; i < 5; i++) {
+      const date = new Date(now);
+      date.setDate(date.getDate() + (i + 1) * 30);
+      schedule.push({
+        date: date.toLocaleDateString('vi-VN', { day:'2-digit', month:'2-digit', year:'numeric' }),
+        amount: locked * unlockRates[i]
+      });
+    }
+    return schedule;
+  }
+
+  async function runAnalysis() {
+    if (!tokenData) return;
+    const c = tokenData._computed;
+    const unlockPct = parseFloat(document.getElementById('unlock_pct').value) || 3;
+    const volToMcap = c.mcap > 0 ? c.vol / c.mcap : 0.05;
+
+    document.getElementById('loading').style.display = 'block';
+    document.getElementById('loadingText').textContent = 'Đang phân tích với OpenGradient AI...';
+    document.getElementById('btnAnalyze').disabled = true;
+    document.getElementById('resultSection').style.display = 'none';
+
+    const input = [[
+      c.circulatingPct,
+      unlockPct,
+      c.change30d,
+      volToMcap,
+      c.rank || 500,
+      investorUnlock,
+      180,
+      c.change7d
+    ]];
+
+    let riskIdx = 1, priceIdx = 1;
+
+    try {
+      const res = await fetch("https://api.opengradient.ai/api/v1/model/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model_cid: MODEL_CID, inputs: { float_input: input } })
+      });
+      const data = await res.json();
+      riskIdx  = parseInt(data?.output_label?.[0] ?? data?.label?.[0] ?? calcRisk(c, unlockPct));
+      priceIdx = parseInt(data?.output_label?.[1] ?? data?.label?.[1] ?? calcPrice(c, unlockPct));
+    } catch {
+      riskIdx  = calcRisk(c, unlockPct);
+      priceIdx = calcPrice(c, unlockPct);
+    } finally {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('btnAnalyze').disabled = false;
+    }
+
+    showResult(riskIdx, priceIdx, c, unlockPct);
+  }
+
+  function calcRisk(c, unlockPct) {
+    let score = 0;
+    if (unlockPct > 10) score += 3; else if (unlockPct > 5) score += 2; else if (unlockPct > 2) score += 1;
+    if (investorUnlock) score += 2;
+    if (c.circulatingPct < 30) score += 2; else if (c.circulatingPct < 50) score += 1;
+    return score >= 6 ? 2 : score >= 3 ? 1 : 0;
+  }
+
+  function calcPrice(c, unlockPct) {
+    let score = 0;
+    if (c.change7d > 20) score += 3; else if (c.change7d > 5) score += 2; else if (c.change7d > 0) score += 1;
+    else if (c.change7d < -20) score -= 2; else if (c.change7d < -5) score -= 1;
+    if (unlockPct > 10) score -= 3; else if (unlockPct > 5) score -= 2; else if (unlockPct > 2) score -= 1;
+    if (investorUnlock) score -= 2;
+    return score >= 3 ? 2 : score >= 0 ? 1 : 0;
+  }
+
+  function showResult(riskIdx, priceIdx, c, unlockPct) {
+    const risks = [
+      { emoji:'✅', label:'LOW',    color:'#00cc66', desc:'Rủi ro thấp' },
+      { emoji:'⚡', label:'MEDIUM', color:'#f7b731', desc:'Rủi ro vừa' },
+      { emoji:'⚠️', label:'HIGH',   color:'#ff4444', desc:'Rủi ro cao' }
+    ];
+    const prices = [
+      { emoji:'📉', label:'GIẢM',     color:'#ff4444', desc:'Xu hướng giảm' },
+      { emoji:'➡️', label:'ĐI NGANG', color:'#f7b731', desc:'Không rõ xu hướng' },
+      { emoji:'📈', label:'TĂNG',     color:'#00cc66', desc:'Xu hướng tăng' }
+    ];
+
+    const r = risks[riskIdx] || risks[1];
+    const p = prices[priceIdx] || prices[1];
+
+    document.getElementById('riskEmoji').textContent = r.emoji;
+    document.getElementById('riskLabel').textContent = r.label;
+    document.getElementById('riskLabel').style.color = r.color;
+    document.getElementById('riskBox').style.borderColor = r.color;
+
+    document.getElementById('priceEmoji').textContent = p.emoji;
+    document.getElementById('priceLabel').textContent = p.label;
+    document.getElementById('priceLabel').style.color = p.color;
+    document.getElementById('priceBox').style.borderColor = p.color;
+
+    // Analysis text
+    const sym = tokenData.symbol?.toUpperCase();
+    let analysis = `📊 <strong>${tokenData.name} (${sym})</strong> phân tích:\n\n`;
+    analysis += `• Giá hiện tại: <strong>${formatPrice(c.price)}</strong>\n`;
+    analysis += `• Tỷ lệ lưu hành: <strong>${c.circulatingPct.toFixed(1)}%</strong> — ${c.lockedPct.toFixed(1)}% chưa unlock\n`;
+    analysis += `• Unlock 7 ngày tới: <strong>${unlockPct}%</strong> supply ${investorUnlock ? '(từ Investor/Team ⚠️)' : ''}\n`;
+    analysis += `• Xu hướng giá 7 ngày qua: <strong>${c.change7d > 0 ? '+' : ''}${c.change7d.toFixed(2)}%</strong>\n\n`;
+
+    if (riskIdx === 2) {
+      analysis += `⚠️ <strong>CẢNH BÁO:</strong> Đợt unlock sắp tới có thể tạo áp lực bán lớn. `;
+      if (investorUnlock) analysis += `Đặc biệt đây là unlock từ Investor/Team — khả năng chốt lời cao.\n`;
+    } else if (riskIdx === 1) {
+      analysis += `⚡ <strong>THEO DÕI:</strong> Có một đợt unlock sắp tới, nên theo dõi thêm phản ứng thị trường.\n`;
+    } else {
+      analysis += `✅ <strong>ÍT RỦI RO:</strong> Lịch unlock không tạo áp lực lớn trong 7 ngày tới.\n`;
+    }
+
+    analysis += `\n🔮 <strong>Dự báo 7 ngày tới: ${p.label}</strong> — ${p.desc}`;
+
+    document.getElementById('analysisText').innerHTML = analysis.replace(/\n/g, '<br>');
+
+    // Alerts
+    if (unlockPct > 5 || riskIdx === 2) {
+      document.getElementById('alertDanger').textContent = `🚨 CẢNH BÁO: ${sym} có đợt unlock lớn (${unlockPct}% supply) trong 7 ngày tới. Có thể tạo áp lực bán mạnh!`;
+      document.getElementById('alertDanger').style.display = 'block';
+    } else if (unlockPct > 2 || riskIdx === 1) {
+      document.getElementById('alertWarning').textContent = `⚡ LƯU Ý: ${sym} sắp có đợt unlock (${unlockPct}% supply). Nên theo dõi biến động giá.`;
+      document.getElementById('alertWarning').style.display = 'block';
+    }
+
+    document.getElementById('resultSection').style.display = 'block';
+  }
+
+  function showError(msg) {
+    document.getElementById('errorMsg').textContent = msg;
+    document.getElementById('errorMsg').style.display = 'block';
+  }
+</script>
+</body>
+</html>
